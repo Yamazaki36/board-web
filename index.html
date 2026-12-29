@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';connect-src 'self' https://api.github.com;frame-src 'self';img-src data:;base-uri 'none';form-action 'none'">
+<title>项目跟进</title>
+<style>
+/* 配色和承诺追踪一致:黑白灰,红 = 有问题,橙 = 要留意 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#d9d9d9,#2c2c2c);--soft:light-dark(#f3f3f3,#1a1a1a);--red:light-dark(#d10027,#ff5c75);--amb:light-dark(#a35300,#ff9d3b);
+--nav:light-dark(#f3ece2,#1c1713);--navon:light-dark(#e0cfb9,#40321f);--navink:light-dark(#523a28,#ecdac3);--navmut:light-dark(#75624f,#ab9a88)} /* 侧边栏:大地色 */
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;height:100dvh;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.6 'PingFang SC','Microsoft YaHei',system-ui,sans-serif}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+nav{flex:none;width:136px;display:flex;flex-direction:column;gap:2px;padding:28px 12px;background:var(--nav);overflow-y:auto}
+nav a{flex:none;padding:0 12px;height:40px;line-height:40px;border-radius:8px;color:var(--navmut);text-decoration:none;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+nav a:hover{color:var(--navink)}
+nav a[aria-current]{background:var(--navon);color:var(--navink);font-weight:600}
+nav.drag,nav.drag a{cursor:grabbing}
+nav a.held{background:var(--bg);color:var(--navink);box-shadow:0 0 0 2px var(--navink),0 6px 16px #0003}
+#stage{flex:1;position:relative;min-height:0}
+/* 没选中的页面用 visibility 藏,不用 display:none:尺寸还在,里面的输入框高度才不会算错 */
+#stage>*{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden}
+#stage>.on{visibility:visible}
+#stage>#today{overflow-y:auto;border-top:10px solid var(--ink)}
+.in{max-width:1080px;margin:auto;padding:26px 32px 56px}
+h1{font-size:clamp(26px,3.2vw,38px);line-height:1.15;font-weight:800;margin:0 0 8px}
+.mu{color:var(--mut);font-size:13px}
+.pv{border:1.5px solid var(--amb);color:var(--amb);padding:6px 12px;margin:0 0 20px;font-size:13px}
+section{margin-top:36px}
+h2{display:flex;align-items:baseline;gap:10px;font-size:19px;line-height:1.4;font-weight:800;margin:0 0 8px}
+h2 .mu{font-weight:400}
+h2 a{margin-left:auto;font-size:13px;font-weight:400;color:var(--mut);text-underline-offset:4px;text-decoration-thickness:1px}
+h2 a:hover{color:var(--ink)}
+.list{border-top:2px solid var(--ink)}
+.row{display:grid;grid-template-columns:88px minmax(0,1fr) 140px;gap:2px 20px;padding:14px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+a.row:hover{background:var(--soft);box-shadow:-10px 0 var(--soft),10px 0 var(--soft)}
+.row b{font-weight:700;overflow-wrap:anywhere}
+.row p{margin:2px 0 0;font-size:14px;color:var(--mut);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.row p.do{color:var(--ink)}.row p.a{color:var(--amb)}.row p.r{color:var(--red)}
+.lf{line-height:1.3;white-space:nowrap}.lf b{display:block;font-size:21px;font-weight:800}.lf small{color:var(--mut);font-size:13px}
+.lf.r,.lf.r small{color:var(--red)}
+.tag{display:inline-block;padding:1px 8px;font-size:13px;border:1.5px solid currentColor;color:var(--amb);white-space:nowrap}
+.tag.r{color:var(--red)}
+.side{font-size:14px;overflow-wrap:anywhere}
+.msg{padding:16px 0;color:var(--mut);border-bottom:1px solid var(--line)}
+.msg a,.msg button{color:var(--ink)}
+.msg button{font:inherit;border:0;background:none;padding:0;cursor:pointer;text-decoration:underline}
+.nt{margin:-4px 0 8px}
+.warn{margin:0 0 8px;color:var(--red);font-size:13px}
+@media(max-width:640px){
+ /* 手机上侧边栏会挤掉三分之一宽度,改放到底部 */
+ body{flex-direction:column-reverse}
+ nav{width:auto;flex-direction:row;justify-content:space-between;gap:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));overflow:visible}nav a{padding:0 10px}
+ .in{padding:20px 16px 40px}
+ .row{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+ .row>.mid{grid-column:1/-1;grid-row:2}
+ .lf b,.lf small{display:inline}.lf b{margin-right:6px}
+ .side{text-align:right}
+}
+#stage>.on.wait{visibility:hidden}
+</style>
+<!-- 售后问题、需求台账放进标签时套上的颜色(只改颜色、边框、圆角,不改排版)。只在这里生效,两个网页自己的文件和旧网址不变。media 写成 not all,对本页不起作用 -->
+<style id="theme" media="not all">
+:root{--bg:light-dark(#fff,#0e0e0e);--card:light-dark(#fff,#0e0e0e);--soft:light-dark(#f3f3f3,#1a1a1a);--line:light-dark(#d9d9d9,#2c2c2c);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#6b6b6b,#9a9a9a);
+--vio:var(--ink);--viob:light-dark(#ececec,#262626);--blue:var(--ink);--blueb:var(--soft);--teal:var(--ink);--tealb:var(--soft);--green:var(--mute);--greenb:var(--soft);
+--red:light-dark(#d10027,#ff5c75);--redb:light-dark(#fdebee,#35101a);--amber:light-dark(#a35300,#ff9d3b);--amberb:light-dark(#fdf1e3,#33200c)}
+*{border-radius:0!important}
+header{border-top:10px solid var(--ink)}
+h1{font-weight:800}
+.btn:hover{border-color:var(--ink)}
+.btn.main,#add,#save{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.items,#list:not(:has(.items)):not(:empty){border-top:2px solid var(--ink)}
+/* 标签:空心框 */
+.b{background:none!important;box-shadow:inset 0 0 0 1.5px currentColor!important;color:var(--mute)}
+.BUG,.迁移,.需求,.工作任务,.b.u{color:var(--ink)}
+.高,.b.r{color:var(--red)}.中,.b.w{color:var(--amber)}.低,.b.g{color:var(--mute)}
+/* 售后:状态、处理人、已完成 */
+.head .s1{background:var(--amberb);color:var(--amber)}
+.f-handler textarea{background:var(--ink);color:var(--bg)}
+.row.done{background:light-dark(#f3f3f3,#171717)}
+.done h3,.done .f textarea,.done .prob{color:light-dark(#8a8a8a,#777)}
+.done .f-handler textarea{background:light-dark(#dedede,#2a2a2a)}
+/* 需求 */
+.num b{font-weight:800}
+.star[aria-pressed=true]{color:var(--amber)}
+.more,#link a,.side a{text-decoration:underline;text-decoration-color:var(--mute);text-underline-offset:4px}
+#toast{background:var(--ink);color:var(--bg)}
+</style>
+</head>
+<body>
+<nav aria-label="页面"><a href="#today">今天</a><a href="#issues">售后问题</a><a href="#promise">承诺追踪</a><a href="#req">需求台账</a></nav>
+<div id="stage">
+<main id="today"><div class="in">
+<p class="pv" id="pv" hidden>本机预览：售后和承诺是真实数据的副本，需求台账是编的示例。在这里怎么改都不会真的保存。</p>
+<h1 id="h1">今天要处理的</h1><div class="mu" id="meta"></div>
+<section data-k="issues"><h2>售后没完成的 <span class="mu" id="n-issues"></span><a href="#issues">去售后问题</a></h2><div class="list" id="l-issues"></div></section>
+<section data-k="promise"><h2>承诺今天要催的 <span class="mu" id="n-promise"></span><a href="#promise">去承诺追踪</a></h2><p class="mu nt">剩余天数只算上班日</p><p class="warn" id="stale" hidden></p><div class="list" id="l-promise"></div></section>
+<section data-k="req"><h2>挂了 30 天还没建需求的 <span class="mu" id="n-req"></span><a href="#req">去需求台账</a></h2><div class="list" id="l-req"></div></section>
+</div></main>
+</div>
+<script>
+{
+// 总入口:三个原页面原样放进标签,这里只做切换和「今天要处理的」。这个文件不存任何数据。
+const $=i=>document.getElementById(i),HOME=['localhost','127.0.0.1'].includes(location.hostname),API=HOME?'/api':'https://api.github.com';
+const PAGE={issues:['../issue-board-web/','售后问题'],promise:['../kk-cuiban/','承诺追踪'],req:['../reqboard-web/','需求台账']},WAIT=30;
+const REQP='reqboard.pending'+(HOME?'.preview':'');
+const ls=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
+const mk=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'});
+const days=d=>Math.max(0,Math.round((Date.parse(today())-Date.parse(d))/864e5))||0;
+const count={},frames={};
+let want=null; // 从「今天」点过来要定位的那条:{k:标签,id}
+let born=0,seen=today();
+
+// —— 标签 ——
+function dress(f){ // 换好颜色再露出来,免得先闪一下原来的紫色
+  f.classList.add('wait');
+  f.addEventListener('load',()=>{
+    const d=f.contentDocument;
+    if(d?.head){const s=d.createElement('style');s.textContent=$('theme').textContent;d.head.append(s);f.contentWindow.addEventListener('pagehide',()=>f.classList.add('wait'))}
+    f.classList.remove('wait');
+  });
+}
+function frame(k){
+  if(frames[k])return frames[k];
+  const f=mk('iframe');f.src=PAGE[k][0];f.title=PAGE[k][1];if(k!=='promise')dress(f);$('stage').append(f);return frames[k]=f;
+}
+const now=()=>{const k=location.hash.slice(1);return PAGE[k]?k:'today'};
+function go(){
+  const k=now();if(k!=='today')frame(k);
+  $('today').classList.toggle('on',k==='today');for(const n in frames)frames[n].classList.toggle('on',n===k);
+  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  document.title=k==='today'?'项目跟进':PAGE[k][1]+' · 项目跟进';
+  if(k==='today')refresh();
+  if(want?.k===k)locate(want);want=null;
+}
+const FIND={
+  issues:(d,id)=>d.querySelector(`#list select[id^="status-${CSS.escape(id)}-"]`)?.closest('article'),
+  promise:(d,id)=>[...d.querySelectorAll('#urge a.lk')].find(a=>a.href.endsWith('/'+id))?.closest('li'),
+  req:(d,id)=>[...d.querySelectorAll('#list article')].find(a=>[...a.querySelectorAll('.mu')].some(m=>m.textContent.startsWith(id+' · ')))
+};
+const set=(e,v,ev)=>{if(e&&e.value!==v){e.value=v;e.dispatchEvent(new Event(ev))}};
+// 原页上次留着筛选、搜索或别的分类,那条会被挡住:找不到时先恢复成「全部」再找
+const RESET={
+  issues:d=>{set(d.getElementById('q'),'','input');for(const i of['p-type','p-handler'])set(d.getElementById(i),'全部','change');d.querySelector('#p-status button')?.click()},
+  req:d=>{set(d.getElementById('q'),'','input');d.querySelector('#tabs button')?.click()}
+};
+async function locate({k,id}){
+  for(let i=0,clean=false;i<50&&now()===k;i++){ // 第一次打开要等页面读完数据,最多等 10 秒
+    const d=frames[k].contentDocument,e=d?.readyState==='complete'&&FIND[k](d,id);
+    if(e){
+      e.scrollIntoView({block:'center'});const o=k==='promise'?'6px':'-3px',c=getComputedStyle(e).color;
+      e.animate([{outline:'3px solid '+c,outlineOffset:o},{outline:'3px solid '+c,outlineOffset:o,offset:.6},{outline:'3px solid transparent',outlineOffset:o}],2800);return;
+    }
+    if(!clean&&d?.querySelector('#list>*,#empty:not([hidden])')){clean=true;RESET[k]?.(d);continue}
+    await new Promise(r=>setTimeout(r,200));
+  }
+}
+
+// —— 侧边栏拖动排序 ——「今天」里的三块跟着同一个顺序;顺序只记在这台设备的浏览器里
+const nav=document.querySelector('nav'),ORDER='board.order',key=a=>a.hash.slice(1),tabs=()=>[...nav.children];
+function arrange(){
+  const o=ls(ORDER),at=k=>{const i=Array.isArray(o)?o.indexOf(k):-1;return i<0?99:i};
+  nav.append(...tabs().sort((a,b)=>at(key(a))-at(key(b))));blocks();
+}
+function blocks(){const box=document.querySelector('#today .in');for(const a of tabs()){const s=box.querySelector(`[data-k="${key(a)}"]`);if(s)box.append(s)}}
+function keep(){try{localStorage.setItem(ORDER,JSON.stringify(tabs().map(key)))}catch{}blocks()}
+let held=null,from=null,moved=false;
+const flat=()=>getComputedStyle(nav).flexDirection==='row',mid=e=>{const b=e.getBoundingClientRect();return flat()?b.left+b.width/2:b.top+b.height/2};
+nav.addEventListener('pointerdown',e=>{const a=e.target.closest('a');moved=false;if(a&&e.button===0&&e.isPrimary){held=a;from=[e.clientX,e.clientY];a.setPointerCapture(e.pointerId)}});
+nav.addEventListener('pointermove',e=>{
+  if(!held)return;if(!e.buttons)return drop();
+  if(!moved){ // 动了 6 像素才算拖,不然还是普通点击
+    if(Math.hypot(e.clientX-from[0],e.clientY-from[1])<6)return;
+    moved=true;nav.classList.add('drag');held.classList.add('held');
+  }
+  const p=flat()?e.clientX:e.clientY;let n;
+  while((n=held.nextElementSibling)&&p>mid(n))held.before(n); // 只挪旁边的,按住的那项不离开原处,触屏才不会中断
+  while((n=held.previousElementSibling)&&p<mid(n))held.after(n);
+});
+const drop=()=>{if(!held)return;held.classList.remove('held');nav.classList.remove('drag');held=null;if(moved){keep();setTimeout(()=>moved=false)}};
+nav.addEventListener('pointerup',drop);nav.addEventListener('pointercancel',drop);
+nav.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation()}},true);
+nav.addEventListener('keydown',e=>{ // 键盘:选中一项后按 Alt+方向键
+  const a=e.target.closest('a'),d={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1}[e.key];if(!a||!d||!e.altKey)return;e.preventDefault();
+  const n=d<0?a.previousElementSibling:a.nextElementSibling;if(n){d<0?a.after(n):a.before(n);keep()}
+});
+for(const a of tabs()){a.draggable=false;a.title='按住拖动可以换顺序'}
+
+// —— 汇总 ——
+function row(k,id,left,title,lines,side){
+  const a=mk('a','row'),l=mk('div'),m=mk('div','mid'),s=mk('div','side');a.href='#'+k;if(id)a.onclick=()=>{want={k,id}};
+  if(left[2]){l.className='lf'+(left[1]?' r':'');l.append(mk('b','',left[0]),mk('small','',left[2]))}else l.append(mk('span','tag'+(left[1]?' r':''),left[0]));
+  m.append(mk('b','',title));
+  for(const[t,c]of lines)if(t)m.append(mk('p',c,t));
+  s.append(...side.filter(Boolean).map((t,i)=>mk('div',i?'mu':'',t)));a.append(l,m,s);return a;
+}
+function fill(k,rows,none){
+  count[k]=rows.length;$('n-'+k).textContent=rows.length?rows.length+' 条':'';
+  $('l-'+k).replaceChildren(...(rows.length?rows:[mk('div','msg',none)]));total();
+}
+function say(k,...parts){count[k]=null;$('n-'+k).textContent='';const m=mk('div','msg');m.append(...parts);$('l-'+k).replaceChildren(m);total()}
+function total(){
+  const v=['issues','promise','req'].map(k=>count[k]);
+  const ok=v.every(x=>x!=null),n=ok?v.reduce((a,b)=>a+b):0;
+  $('h1').textContent=!ok?'今天要处理的':n?`今天要处理 ${n} 条`:'今天没有要处理的';
+  $('meta').textContent=`今天 ${today()}`+(ok?'':v.some(x=>x===undefined)?' · 正在读取…':' · 有一块没读到，看下面');
+}
+const link=(k,t)=>{const a=mk('a','',t);a.href='#'+k;return a};
+const again=f=>{const b=mk('button','','重试');b.type='button';b.onclick=f;return b};
+
+const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function read(repo,file,key){
+  let r;try{r=await fetch(`${API}/repos/${repo}/contents/data/${file}`,{cache:'no-store',signal:AbortSignal.timeout(20000),headers:{...(HOME?{}:{Authorization:'Bearer '+key}),Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}})}catch{throw'连不上 GitHub。'}
+  if(!r.ok)throw{401:'钥匙失效了，去对应标签里换一把。',404:'钥匙打不开这个仓库，检查有没有给它加勾。'}[r.status]||'GitHub 暂时没给数据。';
+  return JSON.parse(dec((await r.json()).content));
+}
+// 标签里刚改、还没存进仓库的,也先算上
+function overlay(items,pend,id){
+  for(const k in pend||{}){
+    let r=items.find(x=>x[id]===k);if(!r){if(!pend[k]._new)continue;items.push(r={[id]:k})}
+    for(const f in pend[k])if(f.startsWith('m@'))r.mentions=[...(r.mentions||[]).filter(m=>m.k!==f.slice(2)),{k:f.slice(2),...pend[k][f]}];else if(!/^(log@|_new)/.test(f))r[f]=pend[k][f];
+  }
+  return items;
+}
+const turn={};
+async function part(k,run){ // 连着触发几次时,只认最后一次的结果
+  const n=turn[k]=(turn[k]||0)+1;
+  try{const d=await run();if(n===turn[k])d()}catch(e){if(n===turn[k])say(k,(typeof e==='string'?e:'数据格式和预期不一样，直接去标签里看。')+' ',again(refresh))}
+}
+const LV=['高','中','低'];
+const issues=()=>{
+  const a=ls('issueboard.key');
+  if(!a)return say('issues','这台设备还没连过 GitHub，',link('issues','去售后问题连一次'),'，连好就能看到。');
+  part('issues',async()=>{
+    const all=(await read(a.repo,'issues.json',a.key)).issues;
+    return()=>{
+      const pr=r=>{const i=LV.indexOf(r.priority);return i<0?1:i},L=overlay(all,ls('issueboard.pending'),'id').filter(r=>r.status!=='已完成').sort((x,y)=>pr(x)-pr(y)||(x.id<y.id?-1:1));
+      fill('issues',L.map(r=>row('issues',r.id,[r.status==='处理中'?'处理中':'待处理',r.status!=='处理中'],r.store||'没写门店',[[r.problem],[r.todo&&'要做：'+r.todo,'do']],[r.handler||'处理人待填',r.promise&&'承诺 '+r.promise])),'售后问题都处理完了。');
+    };
+  });
+};
+const req=()=>{
+  const key=HOME?'preview':ls('reqboard.key');
+  if(!key)return say('req','需求台账还没在这台设备连过，',link('req','去需求台账连一次'),'。');
+  part('req',async()=>{
+    const d=await read('Yamazaki36/reqboard-data','ledger.json',key);let p={};
+    try{p=(await read('Yamazaki36/reqboard-data','progress.json',key)).items||{}}catch{}
+    return()=>{
+      // 和需求台账「待分配」一栏同一个口径:没关闭,而且没建需求(或建了又被终止、找不到)
+      const first=r=>(r.mentions||[]).map(m=>m.date).sort()[0]||today(),wait=r=>r.status!=='已关闭'&&(!r.center||['stop','none'].includes(p[r.center]?.st));
+      const L=overlay(d.items,ls(REQP),'k').filter(r=>wait(r)&&days(first(r))>=WAIT).sort((x,y)=>first(x)<first(y)?-1:1);
+      fill('req',L.map(r=>{const n=(r.mentions||[]).length,s=new Set((r.mentions||[]).map(m=>m.store).filter(Boolean)).size;return row('req',r.id,[`${days(first(r))} 天`,false,'没建需求'],(r.star?'★ ':'')+r.title,[[r.center&&(p[r.center].st==='stop'?`${r.center} 在项目中心已终止`:`项目中心找不到 ${r.center}`),'r'],[r.note]],[r.status,`提了 ${n} 次`+(s?`，${s} 家店`:'')])}),'没有挂超过 30 天的需求。');
+    };
+  });
+};
+// 承诺这块不另算,直接读承诺追踪页自己列出来的「今天要催的」,两边永远一致
+function promise(){
+  const d=frames.promise?.contentDocument,u=d?.getElementById('urge'),h=d?.getElementById('h1')?.textContent;
+  if(!u||!h||u.querySelector('form'))return;
+  const L=[...u.children].filter(l=>l.matches('.bad,.warn')),n=+(h.match(/要催 (\d+) 条/)?.[1]||0),t=(l,q)=>l.querySelector(q)?.textContent.trim()||'';
+  if(n!==L.length||L.some(l=>!t(l,'a.lk')))return say('promise','承诺追踪页改过版面，这里读不出来了，',link('promise','直接去看'),'。');
+  const s=d.getElementById('stale');$('stale').hidden=!s||s.hidden;$('stale').textContent=s?.textContent||'';
+  const read1=l=>{
+    const lab=t(l,'.lf small'),num=t(l,'.lf b'),over=/已/.test(lab),n=parseInt(num)||0;
+    return{l,left:over?-n:n,num,lab,bad:l.matches('.bad'),mine:l.matches('.mine'),id:l.querySelector('a.lk').href.split('/').pop(),
+      plan:l.querySelector('.why')?.parentNode.querySelector('small')?.firstChild?.textContent.trim()||'',node:l.children[3]?.firstChild?.textContent.trim()||''};
+  };
+  // 剩余天数少的在前,已逾期的最前
+  fill('promise',L.map(read1).sort((a,b)=>a.left-b.left).map(x=>row('promise',x.id,[x.num,x.bad,x.lab],t(x.l,'a.lk'),[[t(x.l,'.why'),x.mine?'do':x.bad?'r':'a'],[[x.node&&'当前节点 '+x.node,x.plan].filter(Boolean).join(' · ')]],[x.l.children[2]?.querySelector('small')?.textContent])),'今天没有要催的。');
+}
+function watch(){
+  const f=frame('promise'),fail=()=>say('promise','没读到承诺追踪，',again(()=>{delete count.promise;born=Date.now();f.src=PAGE.promise[0]}));
+  f.addEventListener('load',()=>{
+    const u=f.contentDocument?.getElementById('urge');if(!u)return fail();
+    promise();new MutationObserver(promise).observe(u,{childList:true,subtree:true});
+  });
+  born=Date.now();setTimeout(()=>{if(count.promise===undefined)fail()},20000);
+}
+function refresh(){
+  issues();req();
+  // 承诺页每天由脚本更新一次:隔了一小时或过了零点就重新打开,正在里面改东西时不动
+  const d=frames.promise.contentDocument;
+  if((Date.now()-born>36e5||seen!==today())&&!d?.querySelector('#urge form,dialog[open]')){born=Date.now();seen=today();frames.promise.contentWindow.location.reload()}
+}
+addEventListener('hashchange',go);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&now()==='today')refresh()});
+addEventListener('storage',e=>{
+  if(e.key===ORDER)arrange();
+  if(e.key==='issueboard.key')frames.promise.contentWindow.location.reload(); // 刚连上钥匙,承诺页也跟着能改
+  if(/^(issueboard|reqboard)\.(key|pending)/.test(e.key||''))refresh();
+});
+$('pv').hidden=!HOME;arrange();watch();go();
+}
+</script>
+</body>
+</html>
