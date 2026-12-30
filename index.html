@@ -107,7 +107,7 @@ h1{font-weight:800}
 {
 // 总入口:三个原页面原样放进标签,这里只做切换和「今天要处理的」。这个文件不存任何数据。
 const $=i=>document.getElementById(i),HOME=['localhost','127.0.0.1'].includes(location.hostname),API=HOME?'/api':'https://api.github.com';
-const PAGE={issues:['../issue-board-web/','售后问题'],promise:['../kk-cuiban/','承诺追踪'],req:['../reqboard-web/','需求台账']},WAIT=30;
+const PAGE={issues:['../issue-board-web/','售后问题'],promise:['../kk-cuiban/','承诺追踪'],req:['../reqboard-web/','需求台账']},WAIT=30,FOLD=50;
 const REQP='reqboard.pending'+(HOME?'.preview':'');
 const ls=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
 const mk=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -252,9 +252,9 @@ const req=()=>{
     const d=await read('Yamazaki36/reqboard-data','ledger.json',key);let p={};
     try{p=(await read('Yamazaki36/reqboard-data','progress.json',key)).items||{}}catch{}
     return()=>{
-      // 和需求台账「待分配」一栏同一个口径:没关闭,而且没建需求(或建了又被终止、找不到)
-      const first=r=>(r.mentions||[]).map(m=>m.date).sort()[0]||today(),wait=r=>r.status!=='已关闭'&&(!r.center||['stop','none'].includes(p[r.center]?.st));
-      const L=overlay(d.items,ls(REQP),'k').filter(r=>wait(r)&&days(first(r))>=WAIT).sort((x,y)=>first(x)<first(y)?-1:1);
+      // 和需求台账「待分配」一栏同一个口径:没关闭,而且没建需求(或建了又被终止、找不到);那边折叠起来的(超过 50 天没人再提)这里也不列
+      const first=r=>(r.mentions||[]).map(m=>m.date).sort()[0]||today(),wait=r=>r.status!=='已关闭'&&(!r.center||['stop','none'].includes(p[r.center]?.st)),last=r=>(r.mentions||[]).map(m=>m.date).sort().at(-1)||today(),cold=r=>!r.center&&!r.star&&r.status!=='评估中'&&days(last(r))>FOLD;
+      const L=overlay(d.items,ls(REQP),'k').filter(r=>wait(r)&&!cold(r)&&days(first(r))>=WAIT).sort((x,y)=>first(x)<first(y)?-1:1);
       fill('req',L.map(r=>{const n=(r.mentions||[]).length,s=new Set((r.mentions||[]).map(m=>m.store).filter(Boolean)).size;return row('req',r.id,[`${days(first(r))} 天`,false,'没建需求'],(r.star?'★ ':'')+r.title,[[r.center&&(p[r.center].st==='stop'?`${r.center} 在项目中心已终止`:`项目中心找不到 ${r.center}`),'r'],[r.note]],[r.status,`提了 ${n} 次`+(s?`，${s} 家店`:'')])}),'没有挂超过 30 天的需求。');
     };
   });
